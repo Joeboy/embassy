@@ -8,6 +8,7 @@ use crate::pio::{
     Common, Config, Direction, FifoJoin, Instance, LoadedProgram, PioPin, ShiftConfig, ShiftDirection, StateMachine,
 };
 use crate::Peri;
+use core::ops::ControlFlow;
 
 /// This struct represents an i2s receiver & controller driver program
 pub struct PioI2sInProgram<'d, PIO: Instance> {
@@ -183,4 +184,31 @@ impl<'d, P: Instance, const S: usize> PioI2sOut<'d, P, S> {
     pub fn write<'b>(&'b mut self, buff: &'b [u32]) -> Transfer<'b, AnyChannel> {
         self.sm.tx().dma_push(self.dma.reborrow(), buff, false)
     }
+
+    /// Stream continuously using two DMA channels in ping-pong mode.
+    ///
+    /// The provided callback `fill` is invoked before the first transfer
+    /// (for buffer A) and between every subsequent swap to refill the
+    /// next buffer.
+    ///
+    /// Return `ControlFlow::Break(())` from `fill` to stop streaming.
+    pub async fn stream_ping_pong<C1, C2, F>(
+        &mut self,
+        ch_ping: Peri<'d, C1>,
+        ch_pong: Peri<'d, C2>,
+        buf_a: &'d mut [u32],
+        buf_b: &'d mut [u32],
+        mut fill: F,
+    )
+    where
+        C1: Channel,
+        C2: Channel,
+        F: FnMut(&mut [u32]) -> ControlFlow<()>,
+    {
+        self.sm
+            .tx()
+            .dma_push_ping_pong(ch_ping, ch_pong, buf_a, buf_b, |b| fill(b))
+            .await;
+    }
+
 }
