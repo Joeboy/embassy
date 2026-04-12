@@ -124,7 +124,7 @@ impl<'d, T: Instance, E: channel::Type, D: channel::Direction> Channel<'d, T, E,
 
         // TODO: Support isochronous, bulk, and interrupt OUT
         assert!(E::ep_type() != EndpointType::Isochronous);
-        assert!(E::ep_type() != EndpointType::Bulk);
+        //assert!(E::ep_type() != EndpointType::Bulk);
         assert!(!(E::ep_type() == EndpointType::Interrupt && D::is_out()));
 
         if ep_info.ep_type == EndpointType::Interrupt {
